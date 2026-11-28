@@ -135,8 +135,6 @@ void event_trigger(void *event_data)
     thread_yield_dispatch();
 
     sei();
-
-    return;
 }
 
 void event_reset(void *event_data)

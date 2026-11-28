@@ -349,23 +349,13 @@ static void io_interrupt_common(void)
 
     thread_queue(uart_device_struct.instance->io_task.thread_id);
 
-    if (!thread_select_if())
-    {
-        JUMP(thread_restore_first_half_dispatch);
-    }
-
-    SAVE_SECOND_HALF_CONTEXT();
-    SAVE_STACK_POINTER();
-
-    thread_change();
-
-    JUMP(thread_restore_all_dispatch);
+    JUMP(isr_common_epilogue);
 }
 
 __attribute__((naked))
-ISR(USART_RX_vect)
+void usart_received_isr(void)
 {
-    SAVE_FIRST_HALF_CONTEXT_ISR();
+    SAVE_FIRST_HALF_CONTEXT();
 
     uint8_t b = UDR0;
 
@@ -381,7 +371,7 @@ ISR(USART_RX_vect)
 
     if (uart_device_struct.instance->io_task.buffer_offset != uart_device_struct.instance->io_task.buffer_length)
     {
-        JUMP(thread_restore_first_half_dispatch);
+        JUMP(thread_restore_first_half_return);
     }
 
     UCSR0B &= ~(1 << RXCIE0);
@@ -390,18 +380,34 @@ ISR(USART_RX_vect)
 }
 
 __attribute__((naked))
-ISR(USART_UDRE_vect)
+ISR(USART_RX_vect)
 {
-    SAVE_FIRST_HALF_CONTEXT_ISR();
+    usart_received_isr();
+
+    reti();
+}
+
+__attribute__((naked))
+void usart_send_ready_isr(void)
+{
+    SAVE_FIRST_HALF_CONTEXT();
 
     UDR0 = uart_device_struct.instance->io_task.buffer[uart_device_struct.instance->io_task.buffer_offset++];
 
     if (uart_device_struct.instance->io_task.buffer_offset != uart_device_struct.instance->io_task.buffer_length)
     {
-        JUMP(thread_restore_first_half_dispatch);
+        JUMP(thread_restore_first_half_return);
     }
 
     UCSR0B &= ~(1 << UDRIE0);
 
     JUMP(io_interrupt_common);
+}
+
+__attribute__((naked))
+ISR(USART_UDRE_vect)
+{
+    usart_send_ready_isr();
+
+    reti();
 }
