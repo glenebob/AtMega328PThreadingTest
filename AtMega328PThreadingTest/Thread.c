@@ -19,7 +19,7 @@
 #include "Thread.h"
 
 #define STACK_SIZE_KERNEL 256
-#define STACK_SIZE_IDLE 256
+#define STACK_SIZE_IDLE 48
 #define STACK_SIZE_USER 256
 
 #define THREAD_USER_TICKS 10
@@ -198,6 +198,10 @@ object_id_t thread_create(thread_entry_t entry_point, void *argument, bool preem
     thread->entry_point = entry_point;
     thread->argument = argument;
 
+
+    thread->started = false;
+
+
     cli();
 
     thread_queue(thread_id);
@@ -341,6 +345,8 @@ void thread_change(void)
 __attribute__((naked))
 static void global_thread_entry(void)
 {
+    current_thread->started = true;
+
     sei();
 
     current_thread->entry_point(current_thread->argument);
@@ -435,6 +441,17 @@ void thread_yield_dispatch(void)
     JUMP(thread_restore_all_dispatch);
 }
 
+__attribute__((naked))
+void thread_preempt_dispatch(void)
+{
+    SAVE_SECOND_HALF_CONTEXT();
+    SAVE_STACK_POINTER();
+
+    thread_change();
+
+    JUMP(thread_restore_all_dispatch);
+}
+
 void thread_post_kernel_task(task_handler_t handler, void *arguments)
 {
     cli();
@@ -447,13 +464,11 @@ void thread_post_kernel_task(task_handler_t handler, void *arguments)
     sei();
 
     task_queue_push(&kernel_task_queue, handler, arguments);
-
-    sei();
 }
 
 // Must be jumped to
 __attribute__((naked))
-void thread_restore_first_half_dispatch()
+void thread_restore_first_half_return(void)
 {
     RESTORE_FIRST_HALF_CONTEXT();
     RETURN();
@@ -461,12 +476,22 @@ void thread_restore_first_half_dispatch()
 
 // Must be jumped to
 __attribute__((naked))
-void thread_restore_all_dispatch()
+void thread_restore_all_dispatch(void)
 {
     RESTORE_STACK_POINTER();
     RESTORE_SECOND_HALF_CONTEXT();
+    JUMP(thread_restore_first_half_return);
+}
 
-    JUMP(thread_restore_first_half_dispatch);
+__attribute__((naked))
+void isr_common_epilogue(void)
+{
+    if (!thread_select_if())
+    {
+        JUMP(thread_restore_first_half_return);
+    }
+
+    JUMP(thread_preempt_dispatch);
 }
 
 static void advance_thread_ticks(void)
@@ -503,22 +528,20 @@ static void advance_thread_ticks(void)
 }
 
 __attribute__((naked))
-ISR(TIMER0_COMPA_vect)
+void timer_isr(void)
 {
-    SAVE_FIRST_HALF_CONTEXT_ISR();
+    SAVE_FIRST_HALF_CONTEXT();
 
     advance_active_timers();
     advance_thread_ticks();
 
-    if (!thread_select_if())
-    {
-        JUMP(thread_restore_first_half_dispatch);
-    }
+    JUMP(isr_common_epilogue);
+}
 
-    SAVE_SECOND_HALF_CONTEXT();
-    SAVE_STACK_POINTER();
+__attribute__((naked))
+ISR(TIMER0_COMPA_vect)
+{
+    timer_isr();
 
-    thread_change();
-
-    JUMP(thread_restore_all_dispatch);
+    reti();
 }
