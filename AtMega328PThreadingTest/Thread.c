@@ -198,10 +198,6 @@ object_id_t thread_create(thread_entry_t entry_point, void *argument, bool preem
     thread->entry_point = entry_point;
     thread->argument = argument;
 
-
-    thread->started = false;
-
-
     cli();
 
     thread_queue(thread_id);
@@ -345,8 +341,6 @@ void thread_change(void)
 __attribute__((naked))
 static void global_thread_entry(void)
 {
-    current_thread->started = true;
-
     sei();
 
     current_thread->entry_point(current_thread->argument);

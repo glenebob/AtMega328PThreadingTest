@@ -12,7 +12,6 @@ typedef struct thread_t
     void *argument;
     uint16_t saved_stack_pointer;
     uint8_t status;
-    bool started;
 } thread_t;
 
 #define THREAD_FLAG_PREEMPTABLE 1
