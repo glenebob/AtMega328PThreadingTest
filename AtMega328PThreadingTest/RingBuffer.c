@@ -203,3 +203,11 @@ void ring_buffer_rotate(void *buffer_data, uint8_t data_size)
         ++buffer->header.next_out;
     }
 }
+
+void ring_buffer_clear(void *buffer_data)
+{
+    ring_buffer_t *buffer = (ring_buffer_t*) buffer_data;
+
+    buffer->header.next_in = 0;
+    buffer->header.next_out = 0xFF;
+}

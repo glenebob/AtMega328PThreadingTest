@@ -14,13 +14,22 @@
 #include "Thread.h"
 #include "Context.h"
 #include "Io.h"
+#include "RingBuffer.h"
 
 #include "UartDevice.h"
+
+#define UART_DEVICE_INSTANCE_OVERRUN 1
 
 typedef struct
 {
     uint8_t reference_count;
     io_task_t io_task;
+    uint8_t flags;
+    struct
+    {
+        ring_buffer_header_t header;
+        uint8_t bytes[10];
+    } receive_buffer;
 } uart_device_instance_t;
 
 typedef struct
@@ -125,6 +134,14 @@ device_t *uart_device_open(device_t *device_base)
 
         device->instance->reference_count = 1;
         device->instance->io_task.status = IO_INACTIVE;
+        device->instance->flags = 0;
+
+        if (uart_device_struct.function_table != &uart_device_function_table_spin)
+        {
+            ring_buffer_initialize(&device->instance->receive_buffer.header, sizeof(((uart_device_instance_t*) NULL)->receive_buffer.bytes));
+
+            UCSR0B |= (1 << RXCIE0);
+        }
     }
     else
     {
@@ -151,6 +168,8 @@ static void uart_device_close(device_t *device_base)
 
     if (!--device->instance->reference_count)
     {
+        UCSR0B &= ~(1 << RXCIE0);
+
         free(device->instance);
         device->instance = NULL;
     }
@@ -190,7 +209,7 @@ static size_t uart_device_read(device_t *device_base, uint16_t offset, uint8_t *
 
     if (!device)
     {
-        return 0xFF;
+        return -1;
     }
 
     if (!count)
@@ -212,7 +231,31 @@ static size_t uart_device_read(device_t *device_base, uint16_t offset, uint8_t *
         exit(ERR_IO_READ_DUP);
     }
 
+    if (device->instance->flags & UART_DEVICE_INSTANCE_OVERRUN)
+    {
+        device->instance->flags &= ~UART_DEVICE_INSTANCE_OVERRUN;
+
+        sei();
+
+        return -1;
+    }
+
     device->instance->io_task.buffer_offset = 0;
+
+    if (!ring_buffer_is_empty(&device->instance->receive_buffer))
+    {
+        while (ring_buffer_pop(&device->instance->receive_buffer, &buffer[device->instance->io_task.buffer_offset], sizeof(uint8_t)))
+        {
+            if (++device->instance->io_task.buffer_offset == count)
+            {
+                break;
+            }
+        }
+
+        sei();
+
+        return device->instance->io_task.buffer_offset;
+    }
 
     if (UCSR0A & (1 << RXC0))
     {
@@ -240,11 +283,7 @@ static size_t uart_device_read(device_t *device_base, uint16_t offset, uint8_t *
     device->instance->io_task.buffer = buffer;
     device->instance->io_task.buffer_length = count;
 
-    UCSR0B |= (1 << RXCIE0);
-
     int bytes_transferred = io_dispatch(&device->instance->io_task, timeout);
-
-    UCSR0B &= ~(1 << RXCIE0);
 
     sei();
 
@@ -257,7 +296,7 @@ static size_t uart_device_write(device_t *device_base, uint16_t offset, const ui
     
     if (!device)
     {
-        return 0xFF;
+        return -1;
     }
     
     if (!count)
@@ -352,12 +391,30 @@ static void io_interrupt_common(void)
     JUMP(isr_common_epilogue);
 }
 
+static bool try_queue_byte(uint8_t b)
+{
+    return ring_buffer_push(&uart_device_struct.instance->receive_buffer, &b, sizeof(uint8_t), false);
+}
+
 __attribute__((naked))
 void usart_received_isr(void)
 {
     SAVE_FIRST_HALF_CONTEXT();
 
     uint8_t b = UDR0;
+
+    if (uart_device_struct.instance->flags & UART_DEVICE_INSTANCE_OVERRUN)
+    {
+        JUMP(thread_restore_first_half_return);
+    }
+
+    if (UCSR0A & (1 << DOR0))
+    {
+        uart_device_struct.instance->flags |= UART_DEVICE_INSTANCE_OVERRUN;
+        ring_buffer_clear(&uart_device_struct.instance->receive_buffer);
+
+        JUMP(thread_restore_first_half_return);
+    }
 
     if (b == 0x0D)
     {
@@ -367,14 +424,27 @@ void usart_received_isr(void)
         }
     }
 
+    if (uart_device_struct.instance->io_task.status != IO_READ)
+    {
+        if (uart_device_struct.instance->flags & UART_DEVICE_INSTANCE_OVERRUN)
+        {
+            JUMP(thread_restore_first_half_return);
+        }
+        else if (!try_queue_byte(b))
+        {
+            uart_device_struct.instance->flags |= UART_DEVICE_INSTANCE_OVERRUN;
+            ring_buffer_clear(&uart_device_struct.instance->receive_buffer);
+        }
+
+        JUMP(thread_restore_first_half_return);
+    }
+
     uart_device_struct.instance->io_task.buffer[uart_device_struct.instance->io_task.buffer_offset++] = b;
 
     if (uart_device_struct.instance->io_task.buffer_offset != uart_device_struct.instance->io_task.buffer_length)
     {
         JUMP(thread_restore_first_half_return);
     }
-
-    UCSR0B &= ~(1 << RXCIE0);
 
     JUMP(io_interrupt_common);
 }
