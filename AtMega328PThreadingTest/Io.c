@@ -87,7 +87,16 @@ int io_dispatch(io_task_t *io_task, uint16_t timeout)
     thread_block_and_select();
     thread_yield_dispatch();
 
-    int return_value = io_task->buffer_offset < io_task->buffer_length ? -1 : io_task->buffer_length;
+    int return_value;
+
+    if (io_task->status == IO_WRITE)
+    {
+        return_value = io_task->buffer_offset < io_task->buffer_length ? -1 : io_task->buffer_offset;
+    }
+    else
+    {
+        return_value = io_task->buffer_offset == 0 ? -1 : io_task->buffer_offset;
+    }
 
     io_task->status = IO_INACTIVE;
 

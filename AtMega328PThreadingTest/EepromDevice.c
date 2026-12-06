@@ -31,7 +31,7 @@ static device_t *eeprom_device_open(device_t *device);
 static void eeprom_device_close(device_t *device);
 static size_t eeprom_device_read(device_t *device, uint16_t offset, uint8_t *buffer, uint8_t count, uint16_t timeout);
 static size_t eeprom_device_write(device_t *device, uint16_t offset, const uint8_t *buffer, uint8_t count, uint16_t timeout);
-static bool eeprom_device_info(device_t *device, uint8_t *flags, uint16_t *size);
+static bool eeprom_device_info(const device_t *device, uint8_t *flags, uint16_t *size);
 
 static const __flash device_function_table_t eeprom_device_function_table =
 {
@@ -48,7 +48,7 @@ eeprom_device_t eeprom_device_struct =
     .instance = NULL
 };
 
-const device_t *eeprom_device = (device_t*) &eeprom_device_struct;
+device_t * const eeprom_device = (device_t*) &eeprom_device_struct;
 
 static device_t *eeprom_device_open(device_t *device_base)
 {
@@ -102,7 +102,7 @@ static void eeprom_device_close(device_t *device_base)
     thread_unlock();
 }
 
-static bool eeprom_device_info(device_t *device, uint8_t *flags, uint16_t *size)
+static bool eeprom_device_info(const device_t *device, uint8_t *flags, uint16_t *size)
 {
     if (!device)
     {

@@ -18,7 +18,7 @@
 
 #include "Thread.h"
 
-#define STACK_SIZE_KERNEL 256
+#define STACK_SIZE_KERNEL 200
 #define STACK_SIZE_IDLE 48
 #define STACK_SIZE_USER 256
 
@@ -361,13 +361,13 @@ static void kernel_init_task(void *root_thread_entry)
 __attribute__((OS_task))
 void thread_kernel_entry(thread_entry_t root_thread_entry)
 {
+/*
     static const __flash char string_kernel[] = "Kernel!";
-
-    static volatile bool trueFlag = true;
 
     char status[sizeof(string_kernel) - 1];
 
     memcpy_P(status, string_kernel, sizeof(status));
+*/
 
     threads_initialize();
     task_queue_initialize(&kernel_task_queue);
@@ -377,50 +377,48 @@ void thread_kernel_entry(thread_entry_t root_thread_entry)
     // Queue up remaining initialization.
     task_queue_push(&kernel_task_queue, kernel_init_task, root_thread_entry);
 
-    while (trueFlag)
+    for (;;)
     {
         task_handler_t handler;
         void *arguments;
 
         task_queue_pop(&kernel_task_queue, &handler, &arguments);
 
+/*
         static const __flash char string_kernel_task[] = "Kernel Task!";
 
         char status[sizeof(string_kernel_task) - 1];
 
         memcpy_P(status, string_kernel_task, sizeof(status));
+*/
 
         handler(arguments);
 
-        memset(status, 0, sizeof(status));
+//        memset(status, 0, sizeof(status));
     }
-
-    memset(status, 0, sizeof(status));
 }
 
 __attribute__((OS_task))
 static void thread_idle_entry(void *unused_arguments)
 {
+/*
     static const __flash char string_idle[] = "Idle!";
-
-    static volatile bool trueFlag = true;
 
     char status[sizeof(string_idle) - 1];
 
     memcpy_P(status, string_idle, sizeof(status));
+*/
 
     set_sleep_mode(SLEEP_MODE_IDLE);
     sleep_enable();
 
-    while (trueFlag)
+    for (;;)
     {
         cli();
         ++idle_spin_count;
         sei();
         sleep_cpu();
     }
-
-    memset(status, 0, sizeof(status));
 }
 
 __attribute__((naked))

@@ -227,6 +227,12 @@
     <Compile Include="File.h">
       <SubType>compile</SubType>
     </Compile>
+    <Compile Include="RamDevice.c">
+      <SubType>compile</SubType>
+    </Compile>
+    <Compile Include="RamDevice.h">
+      <SubType>compile</SubType>
+    </Compile>
     <Compile Include="RingBuffer.c">
       <SubType>compile</SubType>
     </Compile>

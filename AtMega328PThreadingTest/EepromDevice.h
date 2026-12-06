@@ -4,4 +4,4 @@
 
 #include "Io.h"
 
-extern const device_t *eeprom_device;
+extern device_t * const eeprom_device;
