@@ -10,7 +10,7 @@
 static size_t null_device_read(device_t *device, uint16_t offset, uint8_t *buffer, uint8_t count, uint16_t timeout);
 static size_t null_zero_device_write(device_t *device, uint16_t offset, const uint8_t *buffer, uint8_t count, uint16_t timeout);
 static size_t zero_device_read(device_t *device, uint16_t offset, uint8_t *buffer, uint8_t count, uint16_t timeout);
-static bool null_zero_device_info(device_t *device, uint8_t *flags, uint16_t *size);
+static bool null_zero_device_info(const device_t *device, uint8_t *flags, uint16_t *size);
 
 static const __flash device_function_table_t null_device_function_table =
 {
@@ -30,20 +30,20 @@ static const __flash device_function_table_t zero_device_function_table =
     .info = null_zero_device_info
 };
 
-static const device_t null_device_struct =
+static device_t null_device_struct =
 {
     .function_table = &null_device_function_table
 };
 
-static const device_t zero_device_struct =
+static device_t zero_device_struct =
 {
     .function_table = &zero_device_function_table
 };
 
-const device_t *null_device = &null_device_struct;
-const device_t *zero_device = &zero_device_struct;
+device_t * const null_device = &null_device_struct;
+device_t * const zero_device = &zero_device_struct;
 
-static bool null_zero_device_info(device_t *device, uint8_t *flags, uint16_t *size)
+static bool null_zero_device_info(const device_t *device, uint8_t *flags, uint16_t *size)
 {
     if (!device)
     {

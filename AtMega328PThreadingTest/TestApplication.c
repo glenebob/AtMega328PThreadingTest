@@ -21,6 +21,7 @@
 #include "EepromDevice.h"
 #include "NullDevice.h"
 #include "FlashDevice.h"
+#include "RamDevice.h"
 #include "File.h"
 
 static const __flash char string_iterations[] = "%s: Iterations: %lu, Read: %lu, Write: %lu, Idle Spins: %lu\n";
@@ -28,6 +29,7 @@ static const __flash char string_iterations[] = "%s: Iterations: %lu, Read: %lu,
 static const __flash char string_wheee[] =
     "Begin big single write\n"
     "Wheeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n"
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n"
     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee!\n"
     "End big single write\n";
 
@@ -46,6 +48,9 @@ FILE *null_file;
 FILE *zero_file;
 FILE *eeprom_file;
 FILE *flash_file;
+FILE *ram_file;
+
+uint8_t ram_file_buffer[32];
 
 __attribute__((OS_main))
 int main(void)
@@ -55,11 +60,13 @@ int main(void)
         *address = 0;
     }
 
+/*
     static const __flash char string_main[] = "Main!";
 
     char status[sizeof(string_main) - 1];
 
     memcpy_P(status, string_main, sizeof(status));
+*/
 
     DDRB |= BIT5;
     PORTB &= ~BIT5;
@@ -72,13 +79,13 @@ int main(void)
 __attribute__((OS_task))
 void thread_root_entry(void *unused_arguments)
 {
+/*
     static const __flash char string_root[] = "Root!";
-
-    static volatile bool trueFlag = true;
 
     char status[sizeof(string_root) - 1];
 
     memcpy_P(status, string_root, sizeof(status));
+*/
 
     memcpy_P(__malloc_heap_end - 12, PSTR("<malloc end>"), 12);
 
@@ -88,10 +95,13 @@ void thread_root_entry(void *unused_arguments)
     mutex_initialize(&io_mutex);
     event_initialize(&test_event, EVENT_AUTO_RESET);
 
-    null_file = create_file((device_t*) null_device);
-    zero_file = create_file((device_t*) zero_device);
-    eeprom_file = create_file((device_t*) eeprom_device);
-    flash_file = create_file((device_t*) flash_device);
+    null_file = create_file(null_device);
+    zero_file = create_file(zero_device);
+    eeprom_file = create_file(eeprom_device);
+    flash_file = create_file(flash_device);
+    ram_file = create_file(ram_device);
+
+    fseek(ram_file, (uint16_t) ram_file_buffer, SEEK_SET);
 
     FILE *e2 = create_file((device_t*) eeprom_device);
     FILE *e3 = create_file((device_t*) eeprom_device);
@@ -102,6 +112,8 @@ void thread_root_entry(void *unused_arguments)
     fclose(e4);
     fclose(eeprom_file);
     eeprom_file = create_file((device_t*) eeprom_device);
+
+    setvbuf(eeprom_file, NULL, 0, 10);
 
     /*
     for (int i = 0; i <= E2END; ++i)
@@ -118,7 +130,11 @@ void thread_root_entry(void *unused_arguments)
     fputc(5, zero_file);
 
     fprintf_P(eeprom_file, PSTR("Here we go!\n"));
+    fflush(eeprom_file);
     fseek(eeprom_file, 0, SEEK_SET);
+
+    fprintf_P(ram_file, PSTR("Here we go!\n"));
+    fseek(ram_file, (uint16_t) ram_file_buffer, SEEK_SET);
 
     thread_lock();
     uint8_t *buffer = malloc(32);
@@ -140,6 +156,7 @@ void thread_root_entry(void *unused_arguments)
     for (int i = 0; i < 60; ++i)
     {
         printf(".");
+        fflush(stdout);
         thread_sleep(5);
     }
 
@@ -156,28 +173,26 @@ void thread_root_entry(void *unused_arguments)
 
     event_trigger(&test_event);
 
-    while (trueFlag)
+    for (;;)
     {
         thread_sleep(123);
 
         PINB = BIT5;
     }
-
-    memset(status, 0, sizeof(status));
 }
 
 __attribute__((OS_task))
 void thread_3_entry(void *unused_arguments)
 {
+/*
     static const __flash char string_thread_3[] = "Thread 3!";
-
-    static volatile bool trueFlag = true;
 
     const size_t sizeof_status = sizeof(string_thread_3) - 1;
 
     char status[sizeof_status];
 
     memcpy_P(status, string_thread_3, sizeof_status);
+*/
 
     mutex_lock(&io_mutex);
     printf_P(PSTR("Thread 3: Waiting for event...\n"));
@@ -201,14 +216,12 @@ void thread_3_entry(void *unused_arguments)
 
     event_trigger(&test_event);
 
-    while (trueFlag)
+    for (;;)
     {
         thread_sleep(150);
 
         PINB = BIT5;
     }
-
-    memset(status, 0, sizeof_status);
 }
 
 void test_kernel_task(void *unused_arguments)
@@ -241,6 +254,7 @@ void test_kernel_task(void *unused_arguments)
 __attribute__((OS_task))
 void thread_4_entry(void *unused_arguments)
 {
+/*
     static const __flash char string_thread_4[] = "Thread 4!";
 
     static volatile bool trueFlag = true;
@@ -248,6 +262,7 @@ void thread_4_entry(void *unused_arguments)
     char status[sizeof(string_thread_4) - 1];
 
     memcpy_P(status, string_thread_4, sizeof(status));
+*/
 
     stdin_set_getchar_timeout(5000);
 
@@ -268,7 +283,7 @@ void thread_4_entry(void *unused_arguments)
     char line_buffer[16];
     int length;
 
-    for (uint32_t i = 0; trueFlag; ++i)
+    for (uint32_t i = 0; ; ++i)
     {
         if ((i % 9) == 0)
         {
@@ -308,6 +323,7 @@ void thread_4_entry(void *unused_arguments)
             mutex_lock(&io_mutex);
             length = printf_P(string_iterations, "Thread 4", i, read_count, write_count, idle_spin_count);
             printf_P(PSTR("Now what say ye? >"));
+            fflush(stdout);
 
             if (fgets(line_buffer, sizeof(line_buffer), stdin) == NULL)
             {
@@ -344,7 +360,13 @@ void thread_4_entry(void *unused_arguments)
 
         mutex_lock(&io_mutex);
         fprintf_P(eeprom_file, PSTR("%s: Iterations: %lu\n"), "Thread 4", i);
+        fflush(eeprom_file);
         fseek(eeprom_file, 0, SEEK_SET);
+        mutex_unlock(&io_mutex);
+
+        mutex_lock(&io_mutex);
+        fprintf_P(ram_file, PSTR("%s: Iterations: %lu\n"), "Thread 4", i);
+        fseek(ram_file, (uint16_t) ram_file_buffer, SEEK_SET);
         mutex_unlock(&io_mutex);
 
         mutex_lock(&io_mutex);
@@ -355,8 +377,6 @@ void thread_4_entry(void *unused_arguments)
 
         thread_sleep(250);
     }
-
-    memset(status, 0, sizeof(status));
 }
 
 static volatile uint32_t j;
@@ -364,25 +384,27 @@ static volatile uint32_t j;
 __attribute__((OS_task))
 void thread_5_entry(void *unused_arguments)
 {
+/*
     static const __flash char string_thread_5[] = "Thread 5!";
 
     static volatile bool trueFlag = true;
 
     char status[sizeof(string_thread_5) - 1];
 
+    memcpy_P(status, string_thread_5, sizeof(status));
+*/
+
     uint32_t write_count = 0;
     int length;
     char line_buffer[32];
-
-    memcpy_P(status, string_thread_5, sizeof(status));
 
     int multiply1;
     int multiply2;
     int multiply3;
 
-    for (uint32_t i = 0; trueFlag; ++i)
+    for (uint32_t i = 0; ; ++i)
     {
-        for (j = 0; j < 3000; ++j)
+        for (j = 0; j < 30000; ++j)
         {
             multiply1 = rand();
             multiply2 = rand();
@@ -424,9 +446,13 @@ void thread_5_entry(void *unused_arguments)
         mutex_lock(&io_mutex);
         fgets(line_buffer, sizeof(line_buffer), eeprom_file);
         fseek(eeprom_file, 0, SEEK_SET);
-        printf_P(PSTR("Thread 5: Read from eeprom: %s"), line_buffer);
+        printf_P(PSTR("Thread 5: Read from eeprom file: %s"), line_buffer);
+        mutex_unlock(&io_mutex);
+
+        mutex_lock(&io_mutex);
+        fgets(line_buffer, sizeof(line_buffer), ram_file);
+        fseek(ram_file, (uint16_t) ram_file_buffer, SEEK_SET);
+        printf_P(PSTR("Thread 5: Read from ram file: %s"), line_buffer);
         mutex_unlock(&io_mutex);
     }
-
-    memset(status, 0, sizeof(status));
 }

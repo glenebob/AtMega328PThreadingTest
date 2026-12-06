@@ -44,8 +44,8 @@ static void uart_device_close(device_t *device);
 static size_t uart_device_read(device_t *device, uint16_t offset, uint8_t *buffer, uint8_t count, uint16_t timeout);
 static size_t uart_device_write(device_t *device, uint16_t offset, const uint8_t *buffer, uint8_t count, uint16_t timeout);
 static size_t uart_device_write_spin(device_t *device_base, uint16_t offset, const uint8_t *buffer, uint8_t count, uint16_t timeout);
-static bool uart_device_info(device_t *device, uint8_t *flags, uint16_t *size);
-static bool uart_device_info_spin(device_t *device, uint8_t *flags, uint16_t *size);
+static bool uart_device_info(const device_t *device, uint8_t *flags, uint16_t *size);
+static bool uart_device_info_spin(const device_t *device, uint8_t *flags, uint16_t *size);
 
 static const __flash device_function_table_t uart_device_function_table =
 {
@@ -71,7 +71,7 @@ static uart_device_t uart_device_struct =
     .instance = NULL
 };
 
-const device_t *uart_device = (device_t*) &uart_device_struct;
+device_t * const uart_device = (device_t*) &uart_device_struct;
 
 static uint16_t calculate_baud_rate(uint32_t baud)
 {
@@ -177,7 +177,7 @@ static void uart_device_close(device_t *device_base)
     thread_unlock();
 }
 
-bool uart_device_info(device_t *device, uint8_t *flags, uint16_t *size)
+bool uart_device_info(const device_t *device, uint8_t *flags, uint16_t *size)
 {
     if (!device)
     {
@@ -190,7 +190,7 @@ bool uart_device_info(device_t *device, uint8_t *flags, uint16_t *size)
     return true;
 }
 
-bool uart_device_info_spin(device_t *device, uint8_t *flags, uint16_t *size)
+bool uart_device_info_spin(const device_t *device, uint8_t *flags, uint16_t *size)
 {
     if (!device)
     {
@@ -440,11 +440,6 @@ void usart_received_isr(void)
     }
 
     uart_device_struct.instance->io_task.buffer[uart_device_struct.instance->io_task.buffer_offset++] = b;
-
-    if (uart_device_struct.instance->io_task.buffer_offset != uart_device_struct.instance->io_task.buffer_length)
-    {
-        JUMP(thread_restore_first_half_return);
-    }
 
     JUMP(io_interrupt_common);
 }

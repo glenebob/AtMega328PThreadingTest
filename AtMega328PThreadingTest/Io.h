@@ -5,9 +5,9 @@
 
 #include "Types.h"
 
-#define DEVICE_READ 1
-#define DEVICE_WRITE 2
-#define DEVICE_SEEK 4
+#define DEVICE_READ 0b00000001
+#define DEVICE_WRITE 0b00000010
+#define DEVICE_SEEK 0b00000100
 
 typedef struct device_s device_t;
 
@@ -15,7 +15,7 @@ typedef device_t *(*device_open_f)(device_t *device);
 typedef void (*device_close_f)(device_t *device);
 typedef size_t (*device_read_f)(device_t *device, uint16_t offset, uint8_t *buffer, uint8_t count, uint16_t timeout);
 typedef size_t (*device_write_f)(device_t *device, uint16_t offset, const uint8_t *buffer, uint8_t count, uint16_t timeout);
-typedef bool (*device_info_f)(device_t *device, uint8_t *flags, uint16_t *size);
+typedef bool (*device_info_f)(const device_t *device, uint8_t *flags, uint16_t *size);
 
 typedef struct
 {

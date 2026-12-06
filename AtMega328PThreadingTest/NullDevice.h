@@ -2,5 +2,5 @@
 
 #include "Io.h"
 
-extern const device_t *null_device;
-extern const device_t *zero_device;
+extern device_t * const null_device;
+extern device_t * const zero_device;
