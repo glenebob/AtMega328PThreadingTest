@@ -239,6 +239,12 @@
     <Compile Include="RingBuffer.h">
       <SubType>compile</SubType>
     </Compile>
+    <Compile Include="SpiBusDevice.c">
+      <SubType>compile</SubType>
+    </Compile>
+    <Compile Include="SpiBusDevice.h">
+      <SubType>compile</SubType>
+    </Compile>
     <Compile Include="Stack.c">
       <SubType>compile</SubType>
     </Compile>
@@ -291,6 +297,15 @@
       <SubType>compile</SubType>
     </Compile>
     <Compile Include="Types.h">
+      <SubType>compile</SubType>
+    </Compile>
+    <Compile Include="W5500Device.c">
+      <SubType>compile</SubType>
+    </Compile>
+    <Compile Include="W5500Device.h">
+      <SubType>compile</SubType>
+    </Compile>
+    <Compile Include="W5500_WizNet.h">
       <SubType>compile</SubType>
     </Compile>
   </ItemGroup>

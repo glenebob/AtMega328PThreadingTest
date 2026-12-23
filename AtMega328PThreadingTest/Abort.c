@@ -44,8 +44,8 @@ static void exit_safe(int status)
 
     memcpy_P(status_message, string_exit, sizeof(status_message));
 
-    DDRB |= BIT5;
-    PORTB &= ~BIT5;
+    bits_off(&PORTB, 1 << PORTB0);
+    bits_on(&DDRB, 1 << DDB0);
 
     uart_crash_initialize(UART_BAUD, UART_FLAGS);
     stdio_crash_initialize((device_t*) uart_device);
@@ -68,11 +68,11 @@ static void exit_safe(int status)
 
         uint32_t bitDelay;
 
-        PORTB |= BIT5;
+        bits_on(&PORTB, 1 << PORTB0);
 
         for (volatile uint32_t i = 0; i < bit_delays[0]; ++i);
 
-        PORTB &= ~BIT5;
+        bits_off(&PORTB, 1 << PORTB0);
 
         for (volatile uint32_t i = 0; i < bit_delays[0]; ++i);
 
@@ -80,11 +80,11 @@ static void exit_safe(int status)
         {
             bitDelay = bit_delays[status & bit_masks[bit] ? 1 : 0];
 
-            PORTB |= BIT5;
+            bits_on(&PORTB, 1 << PORTB0);
 
             for (volatile uint32_t i = 0; i < bitDelay; ++i);
             
-            PORTB &= ~BIT5;
+            bits_off(&PORTB, 1 << PORTB0);
 
             for (volatile uint32_t i = 0; i < bit_delays[0]; ++i);
         }

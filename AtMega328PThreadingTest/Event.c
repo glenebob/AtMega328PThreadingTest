@@ -1,9 +1,9 @@
 #include <stdint.h>
 #include <stdlib.h>
+#include <stdbool.h>
 
 #include <avr/interrupt.h>
 
-#include "Types.h"
 #include "Error.h"
 #include "RingBuffer.h"
 #include "Thread.h"

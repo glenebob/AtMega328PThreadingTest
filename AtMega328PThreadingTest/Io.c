@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
+#include <stdbool.h>
 
 #include <avr/io.h>
 #include <avr/interrupt.h>
@@ -12,7 +13,26 @@
 
 #include "Io.h"
 
-device_t *device_open(device_t *device)
+bool device_initialize(device_t *device, void *parameters)
+{
+    if (device == NULL)
+    {
+        return NULL;
+    }
+
+    device_initialize_f initialize_function = device->function_table->initialize;
+
+    if (initialize_function)
+    {
+        return initialize_function(device, parameters);
+    }
+    else
+    {
+        return false;
+    }
+}
+
+device_t *device_open(device_t *device, void *parameters)
 {
     if (device == NULL)
     {
@@ -23,7 +43,7 @@ device_t *device_open(device_t *device)
 
     if (open_function)
     {
-        return open_function(device);
+        return open_function(device, parameters);
     }
     else
     {
@@ -46,24 +66,19 @@ void device_close(device_t *device)
     }
 }
 
-size_t device_read(device_t *device, uint16_t offset, uint8_t *buffer, uint8_t count, uint16_t timeout)
+bool device_ioctl(device_t *device, uint8_t command, void *data)
 {
     if (device == NULL)
     {
         return -1;
     }
 
-    return device->function_table->read(device, offset, buffer, count, timeout);
-}
-
-size_t device_write(device_t *device, uint16_t offset, const uint8_t *buffer, uint8_t count, uint16_t timeout)
-{
-    if (device == NULL)
+    if (!device->function_table->ioctl)
     {
-        return -1;
+        return false;
     }
 
-    return device->function_table->write(device, offset, buffer, count, timeout);
+    return device->function_table->ioctl(device, command, data);
 }
 
 int io_dispatch(io_task_t *io_task, uint16_t timeout)

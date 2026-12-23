@@ -1,10 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 #include <string.h>
 
 #include <avr/pgmspace.h>
 
-#include "Types.h"
 #include "Io.h"
 
 static size_t flash_device_read(device_t *device, uint16_t offset, uint8_t *buffer, uint8_t count, uint16_t timeout);
@@ -12,11 +12,13 @@ static bool flash_device_info(const device_t *device, uint8_t *flags, uint16_t *
 
 static const __flash device_function_table_t flash_device_function_table =
 {
+    .initialize = NULL,
     .open = NULL,
     .close = NULL,
     .read = flash_device_read,
     .write = NULL,
-    .info = flash_device_info
+    .info = flash_device_info,
+    .ioctl = NULL
 };
 
 static const device_t flash_device_struct =

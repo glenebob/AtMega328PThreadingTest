@@ -11,21 +11,23 @@ static size_t ram_device_read(device_t *device, uint16_t offset, uint8_t *buffer
 static size_t ram_device_write(device_t *device, uint16_t offset, const uint8_t *buffer, uint8_t count, uint16_t timeout);
 static bool ram_device_info(const device_t *device, uint8_t *flags, uint16_t *size);
 
-static const __flash device_function_table_t ram_device_function_table =
+static const __flash device_function_table_t w5500_device_function_table =
 {
+    .initialize = NULL,
     .open = NULL,
     .close = NULL,
     .read = ram_device_read,
     .write = ram_device_write,
-    .info = ram_device_info
+    .info = ram_device_info,
+    .ioctl = NULL
 };
 
 static const device_t ram_device_struct =
 {
-    .function_table = &ram_device_function_table
+    .function_table = &w5500_device_function_table
 };
 
-const device_t *ram_device = &ram_device_struct;
+device_t * const ram_device = (device_t*) &ram_device_struct;
 
 static bool ram_device_info(const device_t *device, uint8_t *flags, uint16_t *size)
 {

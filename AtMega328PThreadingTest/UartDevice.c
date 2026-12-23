@@ -36,10 +36,11 @@ typedef struct
 {
     const __flash device_function_table_t *function_table;
     uint8_t flags;
+    uint32_t baud;
     uart_device_instance_t *instance;
 } uart_device_t;
 
-static device_t *uart_device_open(device_t *device);
+static device_t *uart_device_open(device_t *device, void *parameters);
 static void uart_device_close(device_t *device);
 static size_t uart_device_read(device_t *device, uint16_t offset, uint8_t *buffer, uint8_t count, uint16_t timeout);
 static size_t uart_device_write(device_t *device, uint16_t offset, const uint8_t *buffer, uint8_t count, uint16_t timeout);
@@ -49,11 +50,13 @@ static bool uart_device_info_spin(const device_t *device, uint8_t *flags, uint16
 
 static const __flash device_function_table_t uart_device_function_table =
 {
+    .initialize = NULL,
     .open = uart_device_open,
     .close = uart_device_close,
     .read = uart_device_read,
     .write = uart_device_write,
-    .info = uart_device_info
+    .info = uart_device_info,
+    .ioctl = NULL
 };
 
 static const __flash device_function_table_t uart_device_function_table_spin =
@@ -92,6 +95,7 @@ void uart_initialize(uint32_t baud, uint8_t flags)
 
     uart_device_struct.function_table = &uart_device_function_table;
     uart_device_struct.flags = flags;
+    uart_device_struct.baud = baud;
 };
 
 void uart_crash_initialize(uint32_t baud, uint8_t flags)
@@ -115,7 +119,7 @@ void uart_crash_initialize(uint32_t baud, uint8_t flags)
     }
 }
 
-device_t *uart_device_open(device_t *device_base)
+device_t *uart_device_open(device_t *device_base, void *unused_parameters)
 {
     uart_device_t *device = (uart_device_t*) device_base;
 
@@ -316,6 +320,17 @@ static size_t uart_device_write(device_t *device_base, uint16_t offset, const ui
     if (device->instance->io_task.status)
     {
         exit(ERR_IO_WRITE_DUP);
+    }
+
+    if (device->baud >= 250000UL)
+    {
+        thread_lock();
+
+        uart_device_write_spin(device_base, offset, buffer, count, timeout);
+
+        thread_unlock();
+
+        return count;
     }
 
     device->instance->io_task.buffer_offset = 0;

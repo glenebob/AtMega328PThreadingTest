@@ -32,5 +32,6 @@ typedef struct
 void *task_queue_create(void);
 void task_queue_initialize(void *task_queue_data);
 void task_queue_destroy(void *task_queue_data);
-bool task_queue_push(void *task_queue_data, task_handler_t handler, void *arguments);
+bool task_queue_push_dispatch(void *task_queue_data, task_handler_t handler, void *arguments);
+void task_queue_push_from_isr(void *task_queue_data, task_handler_t handler, void *arguments);
 void task_queue_pop(void *task_queue_data, task_handler_t *handler, void **arguments);

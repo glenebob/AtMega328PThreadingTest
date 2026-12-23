@@ -18,7 +18,7 @@
 
 #include "Thread.h"
 
-#define STACK_SIZE_KERNEL 200
+#define STACK_SIZE_KERNEL 128
 #define STACK_SIZE_IDLE 48
 #define STACK_SIZE_USER 256
 
@@ -228,7 +228,7 @@ void thread_unlock(void)
         exit(ERR_THREAD_LOCK_COUNT_BAD_LEVEL);
     }
 
-    if (thread_lock_count || current_thread_ticks || !thread_select_if())
+    if ((thread_lock_count || current_thread_ticks) && !thread_select_if())
     {
         sei();
 
@@ -245,12 +245,20 @@ void thread_block_and_select(void)
     object_id_t thread_id;
 
     ring_buffer_pop(run_queues[current_thread_priority], &thread_id, sizeof(object_id_t));
+
+    threads[thread_id].status &= ~THREAD_STATUS_RUNNABLE;
+
     thread_select();
 }
 
 // Must be called with interrupts disabled.
 void thread_queue(object_id_t thread_id)
 {
+    if (threads[thread_id].status & THREAD_STATUS_RUNNABLE)
+    {
+        return;
+    }
+
     uint8_t priority;
 
     switch (thread_id)
@@ -266,6 +274,8 @@ void thread_queue(object_id_t thread_id)
            priority = 1;
            break;
     }
+
+    threads[thread_id].status |= THREAD_STATUS_RUNNABLE;
 
     ring_buffer_push(run_queues[priority], &thread_id, sizeof(object_id_t), false);
 }
@@ -375,7 +385,7 @@ void thread_kernel_entry(thread_entry_t root_thread_entry)
     sei();
 
     // Queue up remaining initialization.
-    task_queue_push(&kernel_task_queue, kernel_init_task, root_thread_entry);
+    task_queue_push_dispatch(&kernel_task_queue, kernel_init_task, root_thread_entry);
 
     for (;;)
     {
@@ -417,7 +427,7 @@ static void thread_idle_entry(void *unused_arguments)
         cli();
         ++idle_spin_count;
         sei();
-        sleep_cpu();
+        SLEEP_CPU();
     }
 }
 
@@ -444,18 +454,14 @@ void thread_preempt_dispatch(void)
     JUMP(thread_restore_all_dispatch);
 }
 
-void thread_post_kernel_task(task_handler_t handler, void *arguments)
+void thread_post_kernel_task_dispatch(task_handler_t handler, void *arguments)
 {
-    cli();
+    task_queue_push_dispatch(&kernel_task_queue, handler, arguments);
+}
 
-    if (thread_lock_count)
-    {
-        exit(ERR_THREAD_LOCK_COUNT_BAD_LEVEL);
-    }
-
-    sei();
-
-    task_queue_push(&kernel_task_queue, handler, arguments);
+void thread_post_kernel_task_from_isr(task_handler_t handler, void *arguments)
+{
+    task_queue_push_from_isr(&kernel_task_queue, handler, arguments);
 }
 
 // Must be jumped to
