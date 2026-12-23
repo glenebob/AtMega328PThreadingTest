@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdbool.h>
 #include <string.h>
 
 #include "F_CPU.h"
@@ -8,7 +9,6 @@
 #include <avr/interrupt.h>
 #include <avr/io.h>
 
-#include "Types.h"
 #include "Math.h"
 #include "Thread.h"
 #include "Io.h"
@@ -64,7 +64,7 @@ FILE *create_file(device_t *device)
 
     thread_lock();
 
-    if (!device_open(device))
+    if (!device_open(device, NULL))
     {
         thread_unlock();
 
@@ -167,7 +167,7 @@ int fclose(FILE *file)
 
 void stdio_initialize(device_t *device)
 {
-    if (!device_open(device))
+    if (!device_open(device, NULL))
     {
         return;
     }
@@ -205,7 +205,7 @@ void stdio_crash_initialize(device_t *device)
 
     if (!stderr)
     {
-        if (!device_open(device))
+        if (!device_open(device, NULL))
         {
             return;
         }
@@ -302,11 +302,11 @@ size_t freadt(void *buffer, size_t size, size_t nmemb, FILE *file, uint16_t time
         {
             if (count > file->size)
             {
-                result = device_read(file_info->file_info_rw.device, file_info->position, (uint8_t*) buffer, count, timeout);
+                result = file_info->file_info_rw.device->function_table->read(file_info->file_info_rw.device, file_info->position, (uint8_t*) buffer, count, timeout);
             }
             else
             {
-                result = device_read(file_info->file_info_rw.device, file_info->position, (uint8_t*) file->buf, file->size, timeout);
+                result = file_info->file_info_rw.device->function_table->read(file_info->file_info_rw.device, file_info->position, (uint8_t*) file->buf, file->size, timeout);
             }
 
             if (result == -1)
@@ -347,7 +347,7 @@ size_t freadt(void *buffer, size_t size, size_t nmemb, FILE *file, uint16_t time
     }
     else
     {
-        result = device_read(file_info->file_info_rw.device, file_info->position, buffer, (uint8_t) count, timeout);
+        result = file_info->file_info_rw.device->function_table->read(file_info->file_info_rw.device, file_info->position, buffer, (uint8_t) count, timeout);
 
         if (result == -1)
         {
@@ -640,7 +640,7 @@ static int fflusht_internal(FILE *file, const void *buffer, uint8_t count, uint1
 {
     file_info_seek_t *file_info = (file_info_seek_t*) &file->udata;
 
-    size_t result = device_write(file_info->file_info_rw.device, file_info->position, buffer, count, timeout);
+    size_t result = file_info->file_info_rw.device->function_table->write(file_info->file_info_rw.device, file_info->position, buffer, count, timeout);
 
     if (result == -1)
     {

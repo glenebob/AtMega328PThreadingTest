@@ -10,7 +10,7 @@
 typedef struct
 {
     stack_header_t header;
-    uint8_t data[];
+    uint8_t buffer[];
 } stack_t;
 
 void *stack_create(uint8_t item_count, uint8_t data_size)
@@ -59,11 +59,11 @@ bool stack_push(void *stack_data, void *data, uint8_t data_size)
 
     if (data_size == 1)
     {
-        memcpy(&stack->data[stack->header.top], data, 1);
+        memcpy(&stack->buffer[stack->header.top], data, 1);
     }
     else
     {
-        memcpy(&stack->data[stack->header.top * data_size], data, data_size);
+        memcpy(&stack->buffer[stack->header.top * data_size], data, data_size);
     }
 
     return true;
@@ -80,11 +80,11 @@ bool stack_pop(void *stack_data, void *data, uint8_t data_size)
 
     if (data_size == 1)
     {
-        memcpy(data, &stack->data[stack->header.top], 1);
+        memcpy(data, &stack->buffer[stack->header.top], 1);
     }
     else
     {
-        memcpy(data, &stack->data[stack->header.top * data_size], data_size);
+        memcpy(data, &stack->buffer[stack->header.top * data_size], data_size);
     }
 
     --stack->header.top;

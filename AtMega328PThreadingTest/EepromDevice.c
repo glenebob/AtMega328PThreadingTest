@@ -1,12 +1,12 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 
 #include <avr/io.h>
 #include <avr/interrupt.h>
 #include <avr/eeprom.h>
 #include <avr/pgmspace.h>
 
-#include "Types.h"
 #include "Error.h"
 #include "Timer.h"
 #include "Thread.h"
@@ -27,7 +27,7 @@ typedef struct
     eeprom_device_instance_t *instance;
 } eeprom_device_t;
 
-static device_t *eeprom_device_open(device_t *device);
+static device_t *eeprom_device_open(device_t *device, void *parameters);
 static void eeprom_device_close(device_t *device);
 static size_t eeprom_device_read(device_t *device, uint16_t offset, uint8_t *buffer, uint8_t count, uint16_t timeout);
 static size_t eeprom_device_write(device_t *device, uint16_t offset, const uint8_t *buffer, uint8_t count, uint16_t timeout);
@@ -35,11 +35,13 @@ static bool eeprom_device_info(const device_t *device, uint8_t *flags, uint16_t 
 
 static const __flash device_function_table_t eeprom_device_function_table =
 {
+    .initialize = NULL,
     .open = eeprom_device_open,
     .close = eeprom_device_close,
     .read = eeprom_device_read,
     .write = eeprom_device_write,
     .info = eeprom_device_info,
+    .ioctl = NULL
 };
 
 eeprom_device_t eeprom_device_struct =
@@ -50,7 +52,7 @@ eeprom_device_t eeprom_device_struct =
 
 device_t * const eeprom_device = (device_t*) &eeprom_device_struct;
 
-static device_t *eeprom_device_open(device_t *device_base)
+static device_t *eeprom_device_open(device_t *device_base, void *unused_parameters)
 {
     eeprom_device_t *device = (eeprom_device_t*) device_base;
 

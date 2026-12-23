@@ -14,15 +14,18 @@ static bool null_zero_device_info(const device_t *device, uint8_t *flags, uint16
 
 static const __flash device_function_table_t null_device_function_table =
 {
+    .initialize = NULL,
     .open = NULL,
     .close = NULL,
     .read = null_device_read,
     .write = null_zero_device_write,
-    .info = null_zero_device_info
+    .info = null_zero_device_info,
+    .ioctl = NULL
 };
 
 static const __flash device_function_table_t zero_device_function_table =
 {
+    .initialize = NULL,
     .open = NULL,
     .close = NULL,
     .read = zero_device_read,

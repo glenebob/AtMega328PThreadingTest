@@ -1,3 +1,3 @@
 #pragma once
 
-extern device_t *ram_device;
+extern device_t * const ram_device;
